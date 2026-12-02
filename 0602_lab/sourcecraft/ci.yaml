@@ -1,0 +1,65 @@
+on:
+  push:
+    - workflows: [verify]
+      filter:
+        branches: [main]
+  pull_request:
+    - workflows: [verify]
+      filter:
+        target_branches: [main]
+  schedule:
+    - workflows: [verify]
+      cron: "0 6 * * *"
+      description: Daily verification at 06:00 UTC
+
+workflows:
+  verify:
+    tasks:
+      - name: build-test
+        cubes:
+          - name: build
+            image: python:3.11-slim
+            script:
+              - mkdir -p dist
+              - python -m pip wheel -r requirements.txt -w dist/wheels
+              - tar -czf dist/application.tar.gz app.py requirements.txt
+            artifacts:
+              paths: [dist/application.tar.gz]
+          - name: test-and-coverage
+            image: python:3.11-slim
+            script:
+              - tar -xzf dist/application.tar.gz
+              - python -m pip install --no-index --find-links dist/wheels -r requirements.txt
+              - python -m pip install -r requirements-dev.txt
+              - python -m flake8 app.py tests --max-line-length=100
+              - python -m bandit app.py
+              - python -m coverage run --source=app -m pytest --junitxml=report.xml
+              - python -m coverage xml
+            artifacts:
+              paths: [report.xml, coverage.xml]
+      - name: experimental
+        cubes:
+          - name: dependency-audit
+            image: python:3.11-slim
+            allow_failure: true
+            script:
+              - python -m pip install pip-audit
+              - python -m pip_audit -r requirements.txt
+  deploy-staging:
+    environment: staging
+    deployment_only: true
+    tasks: [deploy]
+  deploy-production:
+    environment: production
+    deployment_only: true
+    tasks: [deploy]
+
+tasks:
+  - name: deploy
+    cubes:
+      - name: deploy-and-check
+        image: python:3.11-slim
+        script:
+          - bash scripts/deploy.sh
+        artifacts:
+          paths: [deployment/application.tar.gz]
