@@ -1,0 +1,10 @@
+submodule_update:
+  image: alpine:3.22
+  before_script:
+    - apk add --no-cache git ca-certificates
+  script:
+    - test -n "$SUBMODULE_TOKEN"
+    - git -c "url.https://oauth2:$SUBMODULE_TOKEN@gitlab.com/.insteadOf=git@gitlab.com:" submodule update --init --remote --recursive
+    - git submodule status
+    - test -f libs/shared/library.py
+    - test -f libs/assets/README.md

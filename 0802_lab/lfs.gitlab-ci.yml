@@ -1,0 +1,13 @@
+lfs_verify:
+  image: debian:12-slim
+  variables:
+    GIT_LFS_SKIP_SMUDGE: "1"
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y --no-install-recommends git git-lfs ca-certificates
+  script:
+    - git lfs install --local
+    - git lfs pull
+    - git lfs fsck
+    - test "$(wc -c < samples/fixture.mp3)" -eq 2097152
+    - test "$(wc -c < samples/fixture.mp4)" -eq 2097152
