@@ -17,9 +17,34 @@
 
 Оба объекта загружены в SourceCraft. В свежем клоне коммита `d5c7ed6` команда `git lfs pull` скачала оба файла, `git lfs fsck` прошла успешно, а `cmp` подтвердил побайтовое совпадение с исходными файлами. Размер каждого файла — 2 097 152 байта.
 
-## Container Registry
+## Container Registry — теоретическая часть
 
-[Dockerfile](registry/Dockerfile) и [приложение](registry/app.py) подготовлены. В форме добавления Docker Registry SourceCraft сообщает, что у организации нет обязательного платёжного аккаунта. Публикация образа, скачивание из второго проекта и серверный CI для этой работы остаются открытыми.
+**Практическое ограничение.** В форме создания Docker Registry SourceCraft потребовал привязать платёжный аккаунт, которого у организации нет. Поэтому создание реестра, сборка и публикация образа в CI, скачивание из второго проекта и проверка запущенного контейнера описаны теоретически. [Dockerfile](registry/Dockerfile) и [приложение](registry/app.py) подготовлены.
+
+1. Создать реестр типа Docker и подключить его к репозиторию, который публикует образ. Для подключения требуется роль администратора организации. [Подключение реестра в SourceCraft](https://sourcecraft.dev/portal/docs/ru/sourcecraft/operations/connect-registry)
+2. Передать токен с доступом на запись как секрет CI. На исполнителе с Docker собрать образ из каталога `registry` и опубликовать его с тегом версии. Пример команд для корня каталога ЛР № 8 приведён ниже. [Настройка Docker для SourceCraft](https://sourcecraft.dev/portal/docs/en/sourcecraft/operations/configure-docker)
+
+```bash
+APP_VERSION=1.0.0
+REGISTRY_ID='<идентификатор-реестра>'
+IMAGE="pkg.sourcecraft.tech/cr/k-r1xter/${REGISTRY_ID}/lab8-app:${APP_VERSION}"
+
+printf '%s\n' "$REGISTRY_TOKEN" | docker login pkg.sourcecraft.tech --username iam --password-stdin
+docker build --tag "$IMAGE" registry/
+docker push "$IMAGE"
+```
+
+3. Во втором проекте выполнить вход в тот же реестр с доступом на чтение и скачать образ по тому же адресу. Для воспроизводимого развёртывания можно закрепить digest, полученный при публикации.
+
+```bash
+docker pull "$IMAGE"
+docker run --detach --rm --name lab8-check \
+  --env "APP_VERSION=$APP_VERSION" --publish 127.0.0.1:5000:5000 "$IMAGE"
+curl --fail http://127.0.0.1:5000/health
+docker stop lab8-check
+```
+
+В задаче CI проверка `/health` должна дождаться запуска контейнера и подтвердить ответ HTTP 200 с JSON `{"status":"ok","version":"1.0.0"}`. Значение `APP_VERSION` передаётся при запуске контейнера, а тег образа используется для выбора версии в реестре.
 
 ## Кратко о механике
 
