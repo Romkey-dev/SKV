@@ -1,0 +1,43 @@
+on:
+  push:
+    - workflows: [verify]
+      filter:
+        branches: [main, production]
+    - workflows: [deploy-staging]
+      filter:
+        branches: [staging]
+  pull_request:
+    - workflows: [verify]
+
+workflows:
+  verify:
+    tasks: [test-app]
+  deploy-staging:
+    environment: staging
+    env:
+      APP_ENV: staging
+    tasks: [package-app]
+  deploy-production:
+    environment: production
+    deployment_only: true
+    env:
+      APP_ENV: production
+    tasks: [package-app]
+
+tasks:
+  - name: test-app
+    cubes:
+      - name: test
+        image: python:3.11
+        script:
+          - python -m unittest -v
+  - name: package-app
+    cubes:
+      - name: test-and-package
+        image: python:3.11
+        script:
+          - python -m unittest -v
+          - mkdir -p dist
+          - tar -czf "dist/app-${APP_ENV}.tar.gz" app.py
+        artifacts:
+          paths: [dist/*.tar.gz]

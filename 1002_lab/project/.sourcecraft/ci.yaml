@@ -1,0 +1,35 @@
+on:
+  push:
+    - workflows: [verify]
+      filter:
+        branches: [main, develop]
+  pull_request:
+    - workflows: [verify]
+
+workflows:
+  verify:
+    tasks: [test-and-build]
+  deploy-staging:
+    environment: staging
+    deployment_only: true
+    env:
+      APP_ENV: staging
+    tasks: [test-and-build]
+  deploy-production:
+    environment: production
+    deployment_only: true
+    env:
+      APP_ENV: production
+    tasks: [test-and-build]
+
+tasks:
+  - name: test-and-build
+    cubes:
+      - name: verify-package
+        image: python:3.11
+        script:
+          - python -m pip install -r requirements-dev.txt
+          - python -m pytest -q
+          - sh scripts/package.sh
+        artifacts:
+          paths: [dist/*.tar.gz]
