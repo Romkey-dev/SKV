@@ -1,0 +1,5 @@
+.git
+.env
+.npm
+node_modules
+release-notes.md

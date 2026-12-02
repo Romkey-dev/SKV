@@ -1,0 +1,40 @@
+on:
+  push:
+    - workflows: [verify-review-app]
+      filter:
+        branches: [main]
+  pull_request:
+    - workflows: [verify-review-app]
+
+workflows:
+  verify-review-app:
+    tasks:
+      - name: express-http-tests
+        cubes:
+          - name: test
+            image: node:22
+            script:
+              - npm ci --no-audit --no-fund
+              - npm test
+  deploy-staging:
+    environment: staging
+    deployment_only: true
+    env:
+      APP_ENV: staging
+    tasks: [deploy]
+  deploy-production:
+    environment: production
+    deployment_only: true
+    env:
+      APP_ENV: production
+    tasks: [deploy]
+
+tasks:
+  - name: deploy
+    cubes:
+      - name: verify-and-package
+        image: node:22
+        script:
+          - bash scripts/package-deployment.sh
+        artifacts:
+          paths: [dist/review-app.tar.gz, dist/release-notes.md]
