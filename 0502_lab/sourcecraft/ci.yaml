@@ -1,0 +1,47 @@
+on:
+  push:
+    - workflows: [verify]
+      filter:
+        branches: [main]
+  pull_request:
+    - workflows: [verify]
+
+workflows:
+  verify:
+    tasks:
+      - name: verify-and-release
+        env:
+          APP_VERSION: "1.0.1"
+        cubes:
+          - name: syntax-and-tests
+            image: python:3.11-slim
+            script:
+              - python -m py_compile app.py test_app.py
+              - python -m unittest -v
+          - name: markdownlint
+            image: node:22
+            needs: []
+            script:
+              - npx --yes markdownlint-cli README.md
+          - name: dependency-audit
+            image: python:3.11-slim
+            needs: []
+            script:
+              - python -m pip install pip-audit
+              - python -m pip_audit -r requirements.txt
+          - name: package-release
+            image: python:3.11
+            needs: [syntax-and-tests, markdownlint, dependency-audit]
+            if: env.SOURCECRAFT_COMMIT_REF == "refs/heads/main"
+            script:
+              - mkdir -p dist
+              - tar -czf "dist/app-${APP_VERSION}.tar.gz" app.py
+              - tar -tzf "dist/app-${APP_VERSION}.tar.gz"
+            artifacts:
+              paths: [dist/]
+          - name: publish-tag
+            image: python:3.11
+            needs: [package-release]
+            if: env.SOURCECRAFT_COMMIT_REF == "refs/heads/main"
+            script:
+              - bash scripts/publish-tag.sh
